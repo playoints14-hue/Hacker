@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; margin: 0; padding: 16px; color: #0f172a; }
+    h1 { font-size: 1.3rem; margin: 0 0 12px; }
+    h2 { font-size: 1.05rem; margin: 18px 0 10px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { background: #cbd5e1; color: #0f172a; }
+    .tab.active { background: #0f172a; color: #fff; }
+    .bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    input, select { padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; flex: 1; min-width: 140px; background: #fff; }
+    button { padding: 8px 12px; border: 0; border-radius: 8px; background: #0f7a44; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    button.ban { background: #dc2626; }
+    button.unban { background: #16a34a; }
+    button.add { background: #2563eb; }
+    button.grey { background: #64748b; }
+    .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .form-grid label { font-size: 0.78rem; font-weight: 700; color: #334155; display: flex; flex-direction: column; gap: 4px; }
+    .form-grid input, .form-grid select { min-width: 0; width: 100%; }
+    .table-wrap { overflow-x: auto; background: #fff; border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; min-width: 640px; }
+    th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 0.88rem; vertical-align: middle; }
+    th { background: #0f172a; color: #fff; }
+    .badge { padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; }
+    .ok { background: #dcfce7; color: #166534; }
+    .no { background: #fee2e2; color: #991b1b; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .hidden { display: none; }
+    #msg { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px; display: none; font-size: 0.9rem; z-index: 10; }
+  </style>
+</head>
+<body>
+  <h1>অ্যাডমিন প্যানেল</h1>
+
+  <div class="tabs">
+    <button class="tab active" id="tabUsers" onclick="showTab('users')">ইউজার</button>
+    <button class="tab" id="tabProducts" onclick="showTab('products')">প্যাকেজ</button>
+    <button class="tab" id="tabNotice" onclick="showTab('notice')">নোটিশ ও নম্বর</button>
+  </div>
+
+  <!-- USERS -->
+  <section id="secUsers">
+    <div class="bar">
+      <input id="search" placeholder="ফোন নম্বর বা UID দিয়ে খুঁজুন" />
+      <button onclick="loadAll()">রিফ্রেশ</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ফোন</th><th>UID</th><th>ব্যালেন্স</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5">লোড হচ্ছে...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="secProducts" class="hidden">
+    <div class="card">
+      <h2 id="formTitle" style="margin-top:0">নতুন প্যাকেজ যোগ করুন</h2>
+      <input type="hidden" id="pId" />
+      <div class="form-grid">
+        <label>নাম<input id="pName" placeholder="যেমন: Tools-700" /></label>
+        <label>ক্যাটাগরি
+          <select id="pCat">
+            <option>Bestselling Series</option>
+            <option>Special Collection</option>
+            <option>Classic</option>
+          </select>
+        </label>
+        <label>দাম (৳)<input id="pPrice" type="number" oninput="autoTotal()" /></label>
+        <label>মেয়াদ (দিন)<input id="pDays" type="number" oninput="autoTotal()" /></label>
+        <label>দৈনিক আয় (৳)<input id="pDaily" type="number" step="0.01" oninput="autoTotal()" /></label>
+        <label>মোট আয় (৳)<input id="pTotal" type="number" step="0.01" /></label>
+        <label>লিমিট<input id="pLimit" type="number" /></label>
+      </div>
+      <div class="actions">
+        <button onclick="saveProduct()">সেভ করুন</button>
+        <button class="grey" onclick="resetForm()">ফর্ম খালি করুন</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>নাম</th><th>ক্যাটাগরি</th><th>দাম</th><th>মেয়াদ</th><th>দৈনিক</th><th>মোট</th><th>লিমিট</th><th>অ্যাকশন</th></tr></thead>
+        <tbody id="prodRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- NOTICE & DEPOSIT -->
+  <section id="secNotice" class="hidden">
+    <div class="card">
+      <h2 style="margin-top:0">পপ-আপ নোটিশ ও গ্রুপ লিংক</h2>
+      <div class="form-grid" style="grid-template-columns:1fr;">
+        <label>শিরোনাম<input id="nTitle" /></label>
+        <label>বিস্তারিত (প্রতি লাইন আলাদা)
+          <textarea id="nBody" rows="6" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.95rem;width:100%;"></textarea>
+        </label>
+        <label>Telegram গ্রুপ লিংক<input id="nTg" /></label>
+        <label>WhatsApp গ্রুপ লিংক<input id="nWa" /></label>
+      </div>
+      <button onclick="saveNotice()">নোটিশ সেভ করুন</button>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">ডিপোজিট নম্বর</h2>
+      <div class="form-grid">
+        <label>bKash নম্বর<input id="dBkash" /></label>
+        <label>Nagad নম্বর<input id="dNagad" /></label>
+      </div>
+      <button onclick="saveDeposit()">নম্বর সেভ করুন</button>
+    </div>
+  </section>
+
+  <div id="msg"></div>
+
+  <script>
+    const DB_URL = "https://mercedes-benz-c8cc9-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+    const DEFAULT_PRODUCTS = {
+      P1: { id: 'P1', name: 'Tools-700', category: 'Classic', price: 700, days: 30, daily: 35, total: 1050, limit: 50 },
+      P2: { id: 'P2', name: 'Tools-1250', category: 'Classic', price: 1250, days: 30, daily: 65, total: 1950, limit: 30 },
+      P3: { id: 'P3', name: 'Tools-2900', category: 'Bestselling Series', price: 2900, days: 46, daily: 197.2, total: 9071.2, limit: 3 },
+      P4: { id: 'P4', name: 'Tools-6800', category: 'Bestselling Series', price: 6800, days: 48, daily: 489.6, total: 23500.8, limit: 3 },
+      P5: { id: 'P5', name: 'Tools-14200', category: 'Special Collection', price: 14200, days: 50, daily: 1050.8, total: 52540, limit: 3 }
+    };
+
+    const DEFAULT_NOTICE = {
+      title: "ঘোষণা",
+      body: "🎉 Mercedes-Benz-এ আপনাকে স্বাগতম!\n🎁 সাইন-আপ বোনাস: ৳100!\n⏱️ প্রোডাক্ট কিনলেই ২৪ ঘণ্টা পর অটো আয় জমা হবে।\n💰 সর্বনিম্ন উত্তোলন: ৳110\n📉 উত্তোলন চার্জ: 5%",
+      telegramUrl: "https://t.me/+XUwiuE7Tw-0zMGI1",
+      whatsappUrl: "https://chat.whatsapp.com/KpJHPyN1t1uAgnH1nOlktP?s=cl&p=a&iam=2"
+    };
+    const DEFAULT_DEPOSIT = { bKash: "01890773299", Nagad: "01773170184" };
+
+    let users = {};
+    let products = {};
+    let notice = { ...DEFAULT_NOTICE };
+    let deposit = { ...DEFAULT_DEPOSIT };
+
+    function toast(text) {
+      const m = document.getElementById('msg');
+      m.textContent = text;
+      m.style.display = 'block';
+      clearTimeout(m._t);
+      m._t = setTimeout(() => m.style.display = 'none', 2200);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function val(id) { return document.getElementById(id).value.trim(); }
+
+    async function dbGet(path) {
+      const r = await fetch(`${DB_URL}/${path}.json`);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }
+    async function dbPatch(path, data) {
+      const r = await fetch(`${DB_URL}/${path}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }
+    async function dbPut(path, data) {
+      const r = await fetch(`${DB_URL}/${path}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }
+
+    function showTab(tab) {
+      const map = { users: 'secUsers', products: 'secProducts', notice: 'secNotice' };
+      Object.entries(map).forEach(([key, secId]) => {
+        document.getElementById(secId).classList.toggle('hidden', key !== tab);
+        document.getElementById('tab' + key[0].toUpperCase() + key.slice(1)).classList.toggle('active', key === tab);
+      });
+    }
+
+    async function loadAll() {
+      try {
+        users = (await dbGet('users')) || {};
+        const dbProds = await dbGet('products');
+        // Same rule as the site: if no products saved in DB, the site shows the defaults.
+        products = dbProds && Object.keys(dbProds).length ? dbProds : { ...DEFAULT_PRODUCTS };
+        const dbNotice = await dbGet('popupNotice');
+        notice = dbNotice ? { ...DEFAULT_NOTICE, ...dbNotice } : { ...DEFAULT_NOTICE };
+        const dbDep = await dbGet('depositNumbers');
+        deposit = dbDep ? { ...DEFAULT_DEPOSIT, ...dbDep } : { ...DEFAULT_DEPOSIT };
+        renderNotice();
+        renderUsers();
+        renderProducts();
+      } catch (e) {
+        document.getElementById('rows').innerHTML = `<tr><td colspan="5">লোড ব্যর্থ: ${esc(e.message)}</td></tr>`;
+      }
+    }
+
+    /* ---------- USERS ---------- */
+    function renderUsers() {
+      const q = document.getElementById('search').value.trim();
+      const list = Object.values(users).filter(u =>
+        !q || String(u.phone || '').includes(q) || String(u.uid || '').includes(q)
+      );
+      const tb = document.getElementById('rows');
+      if (!list.length) { tb.innerHTML = '<tr><td colspan="5">কোনো ইউজার নেই</td></tr>'; return; }
+      tb.innerHTML = list.map(u => `
+        <tr>
+          <td>${esc(u.phone)}</td>
+          <td>${esc(u.uid)}</td>
+          <td>৳${Number(u.balance || 0)}</td>
+          <td>${u.frozen ? '<span class="badge no">ব্যান</span>' : '<span class="badge ok">সক্রিয়</span>'}</td>
+          <td class="actions">
+            <button class="add" data-uid="${esc(u.uid)}" onclick="addBalance(this.dataset.uid)">ব্যালেন্স বাড়ান</button>
+            ${u.frozen
+              ? `<button class="unban" data-uid="${esc(u.uid)}" onclick="setBan(this.dataset.uid, false)">আনব্যান</button>`
+              : `<button class="ban" data-uid="${esc(u.uid)}" onclick="setBan(this.dataset.uid, true)">ব্যান</button>`}
+          </td>
+        </tr>`).join('');
+    }
+
+    async function addBalance(uid) {
+      const v = prompt('কত টাকা যোগ করবেন? (যেমন: 500)');
+      const amt = Number(v);
+      if (!v || isNaN(amt) || amt <= 0) return toast('সঠিক পরিমাণ দিন');
+      try {
+        const fresh = await dbGet(`users/${uid}`);
+        if (!fresh) return toast('ইউজার পাওয়া যায়নি');
+        const nextBal = Number((Number(fresh.balance || 0) + amt).toFixed(2));
+        await dbPatch(`users/${uid}`, { balance: nextBal });
+        users[uid] = { ...fresh, balance: nextBal };
+        renderUsers();
+        toast(`ব্যালেন্স আপডেট হয়েছে: ৳${nextBal}`);
+      } catch (e) { toast('ব্যর্থ: ' + e.message); }
+    }
+
+    async function setBan(uid, ban) {
+      if (ban && !confirm('এই ইউজারকে ব্যান করতে চান?')) return;
+      try {
+        await dbPatch(`users/${uid}`, { frozen: ban });
+        users[uid] = { ...users[uid], frozen: ban };
+        renderUsers();
+        toast(ban ? 'ইউজার ব্যান হয়েছে' : 'ইউজার আনব্যান হয়েছে');
+      } catch (e) { toast('ব্যর্থ: ' + e.message); }
+    }
+
+    /* ---------- PRODUCTS ---------- */
+    function renderProducts() {
+      const arr = Object.values(products).sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+      const tb = document.getElementById('prodRows');
+      if (!arr.length) { tb.innerHTML = '<tr><td colspan="8">কোনো প্যাকেজ নেই</td></tr>'; return; }
+      tb.innerHTML = arr.map(p => `
+        <tr>
+          <td><strong>${esc(p.name)}</strong></td>
+          <td>${esc(p.category)}</td>
+          <td>৳${Number(p.price)}</td>
+          <td>${Number(p.days)} দিন</td>
+          <td>৳${Number(p.daily)}</td>
+          <td>৳${Number(p.total)}</td>
+          <td>${Number(p.limit)}</td>
+          <td class="actions">
+            <button class="grey" data-id="${esc(p.id)}" onclick="editProduct(this.dataset.id)">Edit</button>
+            <button class="ban" data-id="${esc(p.id)}" onclick="deleteProduct(this.dataset.id)">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function autoTotal() {
+      const daily = Number(val('pDaily')), days = Number(val('pDays'));
+      if (daily && days) document.getElementById('pTotal').value = (daily * days).toFixed(2);
+    }
+
+    function resetForm() {
+      ['pId', 'pName', 'pPrice', 'pDays', 'pDaily', 'pTotal', 'pLimit'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('pCat').value = 'Bestselling Series';
+      document.getElementById('formTitle').textContent = 'নতুন প্যাকেজ যোগ করুন';
+    }
+
+    function editProduct(id) {
+      const p = products[id];
+      if (!p) return;
+      document.getElementById('pId').value = p.id;
+      document.getElementById('pName').value = p.name;
+      document.getElementById('pCat').value = p.category || 'Bestselling Series';
+      document.getElementById('pPrice').value = p.price;
+      document.getElementById('pDays').value = p.days;
+      document.getElementById('pDaily').value = p.daily;
+      document.getElementById('pTotal').value = p.total;
+      document.getElementById('pLimit').value = p.limit;
+      document.getElementById('formTitle').textContent = 'প্যাকেজ এডিট করুন: ' + p.name;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function saveProduct() {
+      const editId = val('pId');
+      const id = editId || ('P' + Date.now());
+      const obj = {
+        id,
+        name: val('pName'),
+        category: val('pCat'),
+        price: Number(val('pPrice')),
+        days: Number(val('pDays')),
+        daily: Number(val('pDaily')),
+        total: Number(val('pTotal')),
+        limit: Number(val('pLimit'))
+      };
+      if (!obj.name || !obj.price || !obj.days || !obj.daily) return toast('নাম, দাম, মেয়াদ ও দৈনিক আয় দিন');
+      if (!obj.total) obj.total = Number((obj.daily * obj.days).toFixed(2));
+      if (!obj.limit) obj.limit = 0;
+      try {
+        products[id] = obj;
+        await dbPut('products', products); // save full list so the site sees every package
+        resetForm();
+        renderProducts();
+        toast(editId ? 'প্যাকেজ আপডেট হয়েছে!' : 'নতুন প্যাকেজ যোগ হয়েছে!');
+      } catch (e) { toast('ব্যর্থ: ' + e.message); }
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('এই প্যাকেজটি ডিলিট করতে চান?')) return;
+      try {
+        delete products[id];
+        await dbPut('products', products);
+        renderProducts();
+        toast('ডিলিট হয়েছে');
+      } catch (e) { toast('ব্যর্থ: ' + e.message); }
+    }
+
+    /* ---------- NOTICE & DEPOSIT ---------- */
+    function renderNotice() {
+      document.getElementById('nTitle').value = notice.title || '';
+      document.getElementById('nBody').value = notice.body || '';
+      document.getElementById('nTg').value = notice.telegramUrl || '';
+      document.getElementById('nWa').value = notice.whatsappUrl || '';
+      document.getElementById('dBkash').value = deposit.bKash || '';
+      document.getElementById('dNagad').value = deposit.Nagad || '';
+    }
+
+    async function saveNotice() {
+      const obj = {
+        title: val('nTitle') || 'ঘোষণা',
+        body: document.getElementById('nBody').value.trim(),
+        telegramUrl: val('nTg') || DEFAULT_NOTICE.telegramUrl,
+        whatsappUrl: val('nWa') || DEFAULT_NOTICE.whatsappUrl,
+        updatedAt: Date.now()
+      };
+      try {
+        await dbPut('popupNotice', obj);
+        notice = obj;
+        toast('নোটিশ ও লিংক সেভ হয়েছে!');
+      } catch (e) { toast('ব্যর্থ: ' + e.message); }
+    }
+
+    async function saveDeposit() {
+      const obj = { bKash: val('dBkash'), Nagad: val('dNagad') };
+      if (!obj.bKash || !obj.Nagad) return toast('bKash ও Nagad দুটোই দিন');
+      try {
+        await dbPut('depositNumbers', obj);
+        deposit = obj;
+        toast('ডিপোজিট নম্বর সেভ হয়েছে!');
+      } catch (e) { toast('ব্যর্থ: ' + e.message); }
+    }
+
+    document.getElementById('search').addEventListener('input', renderUsers);
+    loadAll();
+  </script>
+</body>
+</html>
